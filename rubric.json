@@ -1,0 +1,59 @@
+{
+  "total_marks": 100,
+  "threshold": 60,
+
+  "criteria": [
+    {
+      "name": "Dashboard Presence",
+      "marks": 15,
+      "description": "Presence of a dashboard or summary section with multiple visual elements"
+    },
+    {
+      "name": "Sales by Product",
+      "marks": 10,
+      "description": "Sales analysis by product is present (table/chart/summary)"
+    },
+    {
+      "name": "Sales by City",
+      "marks": 10,
+      "description": "Sales analysis by city is present"
+    },
+    {
+      "name": "Sales by Category",
+      "marks": 10,
+      "description": "Sales analysis by category is present"
+    },
+    {
+      "name": "Monthly Trend",
+      "marks": 10,
+      "description": "Monthly sales trend is present"
+    },
+    {
+      "name": "Sales by Sales Rep",
+      "marks": 10,
+      "description": "Sales analysis by sales representative is present"
+    },
+    {
+      "name": "Charts / Visualization",
+      "marks": 10,
+      "description": "Presence of charts or visual indicators (even if not perfectly formatted)"
+    },
+    {
+      "name": "Interactivity (Slicers)",
+      "marks": 5,
+      "description": "Evidence of filters, slicers, or segmented views"
+    },
+    {
+      "name": "Insights",
+      "marks": 15,
+      "description": "Meaningful observations or interpretations from data"
+    },
+    {
+      "name": "Structure & Organization",
+      "marks": 5,
+      "description": "Clear layout, readable structure, and logical grouping"
+    }
+  ],
+
+  "instructions": "Be liberal in grading. Reward visible effort, dashboard structure, and insights. Do NOT penalize if pivot tables or slicers are not directly visible in extracted text. If charts or summaries are implied, consider them present. Avoid giving very low marks unless submission is empty or clearly incomplete."
+}

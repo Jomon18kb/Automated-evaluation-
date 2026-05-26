@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environments
+.env
+.venv/
+venv/
+env/
+ENV/
+
+# Output and Processing Directories
+output/
+final_files/
+Submissions/
+*.zip
+
+# VSCode / IDE
+.vscode/
+.idea/
+
+# Mac
+.DS_Store
