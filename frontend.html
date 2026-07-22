@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPSR Grading Portal</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0b0813;
+            --panel-bg: rgba(20, 16, 35, 0.45);
+            --panel-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f1f6;
+            --text-secondary: #a39eb8;
+            --primary: #9d4edd;
+            --primary-glow: rgba(157, 78, 221, 0.4);
+            --secondary: #3f37c9;
+            --accent-green: #4cc9f0;
+            --accent-green-glow: rgba(76, 201, 240, 0.3);
+            --error-red: #ff3366;
+            --error-red-glow: rgba(255, 51, 102, 0.2);
+            --success-green: #10b981;
+            --success-green-glow: rgba(16, 185, 129, 0.2);
+            --font-main: 'Plus Jakarta Sans', sans-serif;
+            --font-display: 'Outfit', sans-serif;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Ambient Glowing Background Orbs */
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(150px);
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.55;
+            mix-blend-mode: screen;
+        }
+        .orb-1 {
+            width: 45vw;
+            height: 45vw;
+            background: radial-gradient(circle, var(--primary) 0%, transparent 70%);
+            top: -15%;
+            left: -10%;
+            animation: float 25s infinite alternate ease-in-out;
+        }
+        .orb-2 {
+            width: 40vw;
+            height: 40vw;
+            background: radial-gradient(circle, var(--secondary) 0%, transparent 70%);
+            bottom: -10%;
+            right: -10%;
+            animation: float 20s infinite alternate-reverse ease-in-out;
+        }
+        .orb-3 {
+            width: 30vw;
+            height: 30vw;
+            background: radial-gradient(circle, #f72585 0%, transparent 75%);
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation: float 30s infinite alternate ease-in-out;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-40px) scale(1.1); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 24px;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--panel-border);
+            border-radius: 24px;
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.05);
+            transition: var(--transition);
+        }
+
+        /* Auth Card Layout */
+        .auth-card {
+            width: 460px;
+            padding: 48px 40px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent-green));
+        }
+
+        .logo-area {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .logo-icon {
+            font-size: 3rem;
+            margin-bottom: 8px;
+            display: inline-block;
+            filter: drop-shadow(0 0 10px var(--primary));
+            animation: logo-glow 3s infinite alternate ease-in-out;
+        }
+
+        @keyframes logo-glow {
+            from { filter: drop-shadow(0 0 8px var(--primary-glow)); }
+            to { filter: drop-shadow(0 0 18px var(--primary)); }
+        }
+
+        .logo-text {
+            font-family: var(--font-display);
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff 30%, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-tagline {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: 500;
+        }
+
+        /* Tabs to switch Login / Register */
+        .auth-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 4px;
+            border-radius: 12px;
+            margin-bottom: 32px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .auth-tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: var(--transition);
+        }
+
+        .auth-tab.active {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-primary);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .auth-form-container {
+            display: flex;
+            width: 200%;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .auth-form-pane {
+            width: 50%;
+        }
+
+        /* Form Controls */
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            font-size: 0.95rem;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .form-input:focus {
+            border-color: var(--primary);
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 0 4px var(--primary-glow);
+        }
+
+        /* Select styling */
+        select.form-input {
+            appearance: none;
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23a39eb8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 16px center;
+            background-size: 16px;
+            padding-right: 40px;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 4px 20px rgba(157, 78, 221, 0.35);
+            margin-top: 10px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(157, 78, 221, 0.5);
+            background: linear-gradient(135deg, #a85cf9, #4b3fe8);
+        }
+
+        .btn-submit:active {
+            transform: translateY(0);
+        }
+
+        /* Spinner for loading state */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: none;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Notifications & Toasts */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toast {
+            min-width: 320px;
+            max-width: 450px;
+            padding: 16px 20px;
+            border-radius: 16px;
+            background: rgba(18, 14, 30, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 16px 32px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            transform: translateX(120%);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast-icon {
+            font-size: 1.25rem;
+            line-height: 1;
+        }
+
+        .toast-content {
+            flex: 1;
+        }
+
+        .toast-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .toast-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .toast-success {
+            border-left: 4px solid var(--success-green);
+            box-shadow: 0 8px 24px var(--success-green-glow);
+        }
+        .toast-success .toast-icon { color: var(--success-green); }
+
+        .toast-error {
+            border-left: 4px solid var(--error-red);
+            box-shadow: 0 8px 24px var(--error-red-glow);
+        }
+        .toast-error .toast-icon { color: var(--error-red); }
+
+        /* Dashboard Styles */
+        .dashboard-container {
+            display: none;
+            width: 100%;
+            animation: fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 320px 18fr;
+            gap: 24px;
+        }
+
+        /* Sidebar profile styling */
+        .sidebar {
+            padding: 32px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 520px;
+        }
+
+        .profile-section {
+            text-align: center;
+        }
+
+        .profile-avatar {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            margin: 0 auto 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 8px 24px var(--primary-glow);
+            border: 4px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .profile-name {
+            font-family: var(--font-display);
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .profile-role-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 24px;
+        }
+
+        .role-admin {
+            background: var(--success-green-glow);
+            color: var(--success-green);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .role-user {
+            background: var(--primary-glow);
+            color: var(--primary);
+            border: 1px solid rgba(157, 78, 221, 0.3);
+        }
+
+        .profile-meta-list {
+            text-align: left;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            margin-bottom: 24px;
+        }
+
+        .profile-meta-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+        }
+
+        .profile-meta-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .profile-meta-label {
+            color: var(--text-secondary);
+        }
+
+        .profile-meta-val {
+            font-weight: 600;
+        }
+
+        .btn-logout {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 51, 102, 0.15);
+            border: 1px solid rgba(255, 51, 102, 0.2);
+            color: var(--error-red);
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: var(--transition);
+        }
+
+        .btn-logout:hover {
+            background: var(--error-red);
+            color: white;
+            box-shadow: 0 4px 20px var(--error-red-glow);
+        }
+
+        /* Main Workspace Content */
+        .workspace {
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .workspace-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .workspace-title {
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.2);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--text-secondary);
+        }
+
+        .status-dot.online {
+            background-color: var(--success-green);
+            box-shadow: 0 0 10px var(--success-green);
+        }
+
+        .status-dot.offline {
+            background-color: var(--error-red);
+            box-shadow: 0 0 10px var(--error-red);
+        }
+
+        /* Section Cards */
+        .dash-card {
+            padding: 24px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            margin-bottom: 24px;
+        }
+
+        .dash-card-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #fff;
+        }
+
+        .dash-card-title span {
+            color: var(--primary);
+        }
+
+        .button-grid {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .btn-dash {
+            padding: 12px 24px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(0, 0, 0, 0.2);
+            color: var(--text-primary);
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-dash:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--primary);
+            box-shadow: 0 4px 15px rgba(157, 78, 221, 0.2);
+        }
+
+        .btn-dash:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Instruction Area */
+        .instruction-box {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .textarea-input {
+            width: 100%;
+            height: 100px;
+            padding: 14px 16px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            font-size: 0.95rem;
+            outline: none;
+            resize: none;
+            transition: var(--transition);
+        }
+
+        .textarea-input:focus {
+            border-color: var(--primary);
+            background: rgba(0, 0, 0, 0.4);
+            box-shadow: 0 0 0 4px var(--primary-glow);
+        }
+
+        .action-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        /* Table response viewer */
+        .response-viewer {
+            margin-top: 16px;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            max-height: 250px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--accent-green);
+            white-space: pre-wrap;
+            display: none;
+        }
+
+        /* Hide Scrollbar for Response Viewer */
+        .response-viewer::-webkit-scrollbar {
+            width: 6px;
+        }
+        .response-viewer::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+        }
+        .response-viewer::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        /* Animations for sliding forms */
+        .panel-hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Glowing Background elements -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="container">
+        
+        <!-- ================= AUTH VIEW ================= -->
+        <div class="glass-panel auth-card" id="authCard">
+            <div class="logo-area">
+                <div class="logo-icon">🔑</div>
+                <h1 class="logo-text">IPSR Grading</h1>
+                <div class="logo-tagline">Secure Authentication</div>
+            </div>
+
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">LOGIN</button>
+                <button class="auth-tab" id="tabRegister" onclick="switchTab('register')">REGISTER</button>
+            </div>
+
+            <div style="overflow: hidden; width: 100%;">
+                <div class="auth-form-container" id="authFormContainer">
+                    
+                    <!-- Login Form -->
+                    <div class="auth-form-pane" id="paneLogin">
+                        <form onsubmit="handleAuthSubmit(event, 'login')">
+                            <div class="form-group">
+                                <label class="form-label">Username</label>
+                                <div class="input-wrapper">
+                                    <input type="text" class="form-input" id="loginUsername" placeholder="Enter username" required autocomplete="username">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Password</label>
+                                <div class="input-wrapper">
+                                    <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" required autocomplete="current-password">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-submit" id="btnLoginSubmit">
+                                <div class="spinner" id="loginSpinner"></div>
+                                Sign In
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Register Form -->
+                    <div class="auth-form-pane" id="paneRegister">
+                        <form onsubmit="handleAuthSubmit(event, 'register')">
+                            <div class="form-group">
+                                <label class="form-label">Username</label>
+                                <div class="input-wrapper">
+                                    <input type="text" class="form-input" id="registerUsername" placeholder="Choose username" required autocomplete="username">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Password</label>
+                                <div class="input-wrapper">
+                                    <input type="password" class="form-input" id="registerPassword" placeholder="•••••••• (Min 6 chars)" required minlength="6" autocomplete="new-password">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Role</label>
+                                <div class="input-wrapper">
+                                    <select class="form-input" id="registerRole">
+                                        <option value="user">User (Standard Access)</option>
+                                        <option value="admin">Administrator (Full Access)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-submit" id="btnRegisterSubmit">
+                                <div class="spinner" id="registerSpinner"></div>
+                                Create Account
+                            </button>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= DASHBOARD VIEW ================= -->
+        <div class="glass-panel dashboard-container" id="dashboardPanel">
+            <div class="dashboard-grid">
+                
+                <!-- Sidebar -->
+                <div class="sidebar">
+                    <div class="profile-section">
+                        <div class="profile-avatar" id="avatarInitial">U</div>
+                        <h2 class="profile-name" id="profileName">Username</h2>
+                        <div class="profile-role-badge role-user" id="profileRole">User</div>
+                        
+                        <div class="profile-meta-list">
+                            <div class="profile-meta-item">
+                                <span class="profile-meta-label">User ID:</span>
+                                <span class="profile-meta-val" id="profileUserId">#</span>
+                            </div>
+                            <div class="profile-meta-item">
+                                <span class="profile-meta-label">Session:</span>
+                                <span class="profile-meta-val">Active</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn-logout" onclick="handleLogout()">Logout</button>
+                </div>
+
+                <!-- Main Content -->
+                <div class="workspace">
+                    <div class="workspace-header">
+                        <h1 class="workspace-title">IPSR Grading Dashboard</h1>
+                        <div class="status-pill">
+                            <div class="status-dot" id="healthDot"></div>
+                            <span id="healthText">Checking Status...</span>
+                        </div>
+                    </div>
+
+                    <!-- Grading Health Controls -->
+                    <div class="dash-card">
+                        <h3 class="dash-card-title"><span>⚡</span> Quick Diagnostics</h3>
+                        <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 16px;">
+                            Test communication with secure endpoints using your Authorization bearer token.
+                        </p>
+                        <div class="button-grid">
+                            <button class="btn-dash" onclick="checkHealth()">Verify Server Connection</button>
+                            <button class="btn-dash" onclick="runValidation()">Run Runtime Validation</button>
+                        </div>
+                        <div class="response-viewer" id="diagOutput"></div>
+                    </div>
+
+                    <!-- Natural Language Prompts -->
+                    <div class="dash-card">
+                        <h3 class="dash-card-title"><span>🤖</span> Rule Generator & Rubrics</h3>
+                        <form onsubmit="handleLLMUpdate(event)">
+                            <div class="instruction-box">
+                                <label class="form-label">Natural-Language Instruction for the LLM</label>
+                                <textarea class="textarea-input" id="llmPrompt" placeholder="e.g. Update prompt builder to prioritize correctness metrics and clean structure rules." required></textarea>
+                                <div class="action-footer">
+                                    <button type="submit" class="btn-dash" id="btnUpdateRules" name="engine">Update Rule Engine</button>
+                                    <button type="submit" class="btn-dash" id="btnUpdatePrompt" name="builder">Update Prompt Builder</button>
+                                </div>
+                            </div>
+                        </form>
+                        <div class="response-viewer" id="llmOutput"></div>
+                    </div>
+
+                    <!-- Run Grading -->
+                    <div class="dash-card" style="margin-bottom: 0;">
+                        <h3 class="dash-card-title"><span>🎯</span> Run Grading Workflow</h3>
+                        <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 16px;">
+                            Executes the grading process utilizing your custom rule engine and current submissions directory.
+                        </p>
+                        <div class="button-grid">
+                            <button class="btn-submit" style="width: auto; padding: 12px 28px; margin-top: 0;" id="btnRunGrading" onclick="runGrading()">
+                                <div class="spinner" id="gradingSpinner"></div>
+                                Run Grading System
+                            </button>
+                        </div>
+                        <div class="response-viewer" id="gradingOutput"></div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        // API Configuration
+        const BASE_API_URL = window.location.origin;
+
+        // On Load Check Authentication
+        window.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                loadUserProfile(token);
+            } else {
+                showAuthCard();
+            }
+        });
+
+        // Switch login/register tabs
+        function switchTab(tab) {
+            const tabLogin = document.getElementById('tabLogin');
+            const tabRegister = document.getElementById('tabRegister');
+            const authFormContainer = document.getElementById('authFormContainer');
+
+            if (tab === 'login') {
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+                authFormContainer.style.transform = 'translateX(0%)';
+            } else {
+                tabLogin.classList.remove('active');
+                tabRegister.classList.add('active');
+                authFormContainer.style.transform = 'translateX(-50%)';
+            }
+        }
+
+        // Show/Hide Elements
+        function showAuthCard() {
+            document.getElementById('authCard').style.display = 'block';
+            document.getElementById('dashboardPanel').style.display = 'none';
+        }
+
+        function showDashboard() {
+            document.getElementById('authCard').style.display = 'none';
+            document.getElementById('dashboardPanel').style.display = 'block';
+            checkHealth(true); // check health on login
+        }
+
+        // Toast Messages
+        function showToast(title, desc, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            const icon = type === 'success' ? '✓' : '✗';
+            
+            toast.innerHTML = `
+                <div class="toast-icon">${icon}</div>
+                <div class="toast-content">
+                    <div class="toast-title">${title}</div>
+                    <div class="toast-desc">${desc}</div>
+                </div>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Trigger animation
+            setTimeout(() => toast.classList.add('show'), 50);
+            
+            // Remove toast
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 400);
+            }, 4000);
+        }
+
+        // Handle login / register form submission
+        async function handleAuthSubmit(event, mode) {
+            event.preventDefault();
+            
+            const spinner = document.getElementById(mode === 'login' ? 'loginSpinner' : 'registerSpinner');
+            const button = document.getElementById(mode === 'login' ? 'btnLoginSubmit' : 'btnRegisterSubmit');
+            
+            spinner.style.display = 'inline-block';
+            button.disabled = true;
+
+            try {
+                if (mode === 'register') {
+                    const username = document.getElementById('registerUsername').value;
+                    const password = document.getElementById('registerPassword').value;
+                    const role = document.getElementById('registerRole').value;
+
+                    const res = await fetch(`${BASE_API_URL}/auth/register`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password, role })
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'Registration failed');
+
+                    showToast('Success!', 'User account created. Please log in.', 'success');
+                    switchTab('login');
+                    
+                    // Reset registration fields
+                    document.getElementById('registerUsername').value = '';
+                    document.getElementById('registerPassword').value = '';
+                } else {
+                    const username = document.getElementById('loginUsername').value;
+                    const password = document.getElementById('loginPassword').value;
+
+                    const res = await fetch(`${BASE_API_URL}/auth/login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'Login failed');
+
+                    // Save token
+                    localStorage.setItem('access_token', data.access_token);
+                    
+                    showToast('Authenticated', 'Welcome to IPSR Grading Portal', 'success');
+                    loadUserProfile(data.access_token);
+                    
+                    // Reset login fields
+                    document.getElementById('loginUsername').value = '';
+                    document.getElementById('loginPassword').value = '';
+                }
+            } catch (err) {
+                showToast('Authentication Error', err.message, 'error');
+            } finally {
+                spinner.style.display = 'none';
+                button.disabled = false;
+            }
+        }
+
+        // Fetch User Profile on success login
+        async function loadUserProfile(token) {
+            try {
+                const res = await fetch(`${BASE_API_URL}/auth/me`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!res.ok) {
+                    if (res.status === 401) handleLogout();
+                    const data = await res.json();
+                    throw new Error(data.detail || 'Failed to fetch profile');
+                }
+
+                const user = await res.json();
+                
+                // Display profile details
+                document.getElementById('profileName').textContent = user.username;
+                document.getElementById('avatarInitial').textContent = user.username.charAt(0).toUpperCase();
+                document.getElementById('profileUserId').textContent = `#${user.id}`;
+                
+                const roleBadge = document.getElementById('profileRole');
+                roleBadge.textContent = user.role;
+                if (user.role === 'admin') {
+                    roleBadge.className = 'profile-role-badge role-admin';
+                } else {
+                    roleBadge.className = 'profile-role-badge role-user';
+                }
+
+                showDashboard();
+            } catch (err) {
+                showToast('Session Expired', 'Please login again.', 'error');
+                handleLogout();
+            }
+        }
+
+        // Logout
+        function handleLogout() {
+            localStorage.removeItem('access_token');
+            showAuthCard();
+            showToast('Logged Out', 'Your session has ended successfully.', 'success');
+        }
+
+        // Helper: get standard authorization header
+        function getHeaders() {
+            const token = localStorage.getItem('access_token');
+            return {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            };
+        }
+
+        // Check Health Endpoint (authenticated or non-authenticated)
+        async function checkHealth(silent = false) {
+            const healthDot = document.getElementById('healthDot');
+            const healthText = document.getElementById('healthText');
+            const diagOutput = document.getElementById('diagOutput');
+
+            if (!silent) {
+                diagOutput.style.display = 'block';
+                diagOutput.textContent = 'Contacting health endpoint...';
+            }
+
+            try {
+                const res = await fetch(`${BASE_API_URL}/health`);
+                const data = await res.json();
+
+                if (res.ok) {
+                    healthDot.className = 'status-dot online';
+                    healthText.textContent = 'Server Online';
+                    if (!silent) {
+                        diagOutput.textContent = `[GET /health] Connected successfully.\nResponse: ${JSON.stringify(data)}`;
+                    }
+                } else {
+                    throw new Error();
+                }
+            } catch (err) {
+                healthDot.className = 'status-dot offline';
+                healthText.textContent = 'Server Offline';
+                if (!silent) {
+                    diagOutput.textContent = '[GET /health] Server unreachable or returned an error.';
+                }
+            }
+        }
+
+        // Run Runtime Validation
+        async function runValidation() {
+            const diagOutput = document.getElementById('diagOutput');
+            diagOutput.style.display = 'block';
+            diagOutput.textContent = 'Running full runtime validation...';
+
+            try {
+                const res = await fetch(`${BASE_API_URL}/validate`, {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                const data = await res.json();
+                if (res.status === 401 || res.status === 403) {
+                    showToast('Access Denied', 'Unauthorized. Log out & log in again.', 'error');
+                    diagOutput.textContent = `Error ${res.status}: Validation rejected by server.`;
+                    return;
+                }
+
+                if (res.ok) {
+                    diagOutput.textContent = `[POST /validate] Execution complete.\nResult: ${JSON.stringify(data)}`;
+                    showToast('Validation Success', 'All files and schemas compiled successfully', 'success');
+                } else {
+                    diagOutput.textContent = `[POST /validate] Error: ${JSON.stringify(data)}`;
+                    showToast('Validation Failed', data.detail || 'Errors detected in config/templates', 'error');
+                }
+            } catch (err) {
+                diagOutput.textContent = `Connection Error: ${err.message}`;
+            }
+        }
+
+        // Handle natural language rules updates
+        async function handleLLMUpdate(event) {
+            event.preventDefault();
+            
+            const submitter = event.submitter;
+            const promptText = document.getElementById('llmPrompt').value;
+            const llmOutput = document.getElementById('llmOutput');
+            
+            const btnUpdateRules = document.getElementById('btnUpdateRules');
+            const btnUpdatePrompt = document.getElementById('btnUpdatePrompt');
+            
+            btnUpdateRules.disabled = true;
+            btnUpdatePrompt.disabled = true;
+
+            const endpoint = submitter.name === 'engine' ? 'rule-engine/update' : 'prompt-builder/update';
+            llmOutput.style.display = 'block';
+            llmOutput.textContent = `Submitting natural language prompt to [POST /${endpoint}]...`;
+
+            try {
+                const res = await fetch(`${BASE_API_URL}/${endpoint}`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ text: promptText })
+                });
+
+                const data = await res.json();
+                if (res.status === 401 || res.status === 403) {
+                    showToast('Unauthorized', 'Invalid or expired session token.', 'error');
+                    llmOutput.textContent = `Error ${res.status}: JWT Authorization rejected.`;
+                    return;
+                }
+
+                if (res.ok) {
+                    llmOutput.textContent = `[POST /${endpoint}] Success!\nResult: ${JSON.stringify(data)}`;
+                    showToast('Success!', `Rule templates compiled and verified.`, 'success');
+                } else {
+                    llmOutput.textContent = `[POST /${endpoint}] Error:\n${JSON.stringify(data, null, 2)}`;
+                    showToast('LLM Update Error', data.detail || 'Compiler errors occurred', 'error');
+                }
+            } catch (err) {
+                llmOutput.textContent = `Connection Error: ${err.message}`;
+            } finally {
+                btnUpdateRules.disabled = false;
+                btnUpdatePrompt.disabled = false;
+            }
+        }
+
+        // Run Grading Workflow
+        async function runGrading() {
+            const gradingOutput = document.getElementById('gradingOutput');
+            const spinner = document.getElementById('gradingSpinner');
+            const button = document.getElementById('btnRunGrading');
+
+            spinner.style.display = 'inline-block';
+            button.disabled = true;
+            gradingOutput.style.display = 'block';
+            gradingOutput.textContent = 'Initiating grading process...\n(Evaluating student files via LLM. This may take up to a minute...)';
+
+            try {
+                const res = await fetch(`${BASE_API_URL}/grade/run`, {
+                    method: 'POST',
+                    headers: getHeaders()
+                });
+
+                if (res.status === 401 || res.status === 403) {
+                    showToast('Unauthorized', 'Please login to authorize grading runs.', 'error');
+                    gradingOutput.textContent = `Error ${res.status}: Grading run rejected.`;
+                    return;
+                }
+
+                if (res.ok) {
+                    // Response is a CSV file. Download it.
+                    const blob = await res.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = 'grades.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    
+                    gradingOutput.textContent = '[POST /grade/run] Grading ran successfully! downloaded file: grades.csv';
+                    showToast('Grading Completed!', 'grades.csv has been generated and downloaded.', 'success');
+                } else {
+                    const data = await res.json();
+                    gradingOutput.textContent = `[POST /grade/run] Error:\n${JSON.stringify(data, null, 2)}`;
+                    showToast('Grading Failure', data.detail || 'Errors occurred during runtime execution.', 'error');
+                }
+            } catch (err) {
+                gradingOutput.textContent = `Grading System Error: ${err.message}`;
+            } finally {
+                spinner.style.display = 'none';
+                button.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

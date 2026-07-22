@@ -37,4 +37,10 @@ FINAL_FILES_DIR = "final_files"
 AUTO_DETECT_MOODLE_ZIP = True
 MOODLE_ZIP_PATH = ""  # If set, valuation.py uses this path instead of auto-detecting.
 
+# JWT Configuration
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or "super-secret-development-key-change-in-production-12345"
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM") or "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES") or "60")
+DATABASE_URL = os.getenv("DATABASE_URL") or "users.db"
+
 

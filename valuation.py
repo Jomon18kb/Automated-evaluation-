@@ -258,13 +258,62 @@ def call_api(prompt):
 
     return {"marks": 0, "reason": "API failure"}
 # ==============================
+# USER-SPECIFIC UTILITIES
+# ==============================
+import importlib.util
+
+def load_user_module(username: str, module_name: str):
+    file_path = os.path.join("users_data", username, f"{module_name}.py")
+    if os.path.exists(file_path):
+        spec = importlib.util.spec_from_file_location(f"{username}_{module_name}", file_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    else:
+        import importlib
+        import sys
+        if module_name in sys.modules:
+            return importlib.reload(sys.modules[module_name])
+        return importlib.import_module(module_name)
+
+
+def _prepare_inputs_for_user(username: str) -> None:
+    user_dir = os.path.join("users_data", username)
+    zip_path = os.path.join(user_dir, "uploads", "submissions.zip")
+    if not os.path.exists(zip_path):
+        logging.info(f"[{username}] No submissions.zip found. Skipping unzip/extract.")
+        return
+
+    submissions_dir = os.path.join(user_dir, "Submissions")
+    final_files_dir = os.path.join(user_dir, "final_files")
+
+    # Clean previous runs so each valuation is fresh.
+    _clean_dir_contents(submissions_dir)
+    _clean_dir_contents(final_files_dir)
+
+    zip_stem = os.path.splitext(os.path.basename(zip_path))[0]
+    extracted_root = os.path.join(submissions_dir, f"_zip_{zip_stem}")
+    os.makedirs(extracted_root, exist_ok=True)
+
+    logging.info(f"[{username}] Found Moodle ZIP: {zip_path}. Extracting to: {extracted_root}")
+    rc = unzip_to_submissions(zip_path, extracted_root, overwrite=True)
+    if rc != 0:
+        raise RuntimeError(f"Unzip failed with code {rc}")
+
+    logging.info(f"[{username}] Extracting student files from {extracted_root} to {final_files_dir}")
+    rc2 = extract_student_files(source_folder=extracted_root, destination_folder=final_files_dir)
+    if rc2 != 0:
+        raise RuntimeError(f"Extraction failed with code {rc2}")
+
+
+# ==============================
 # PROCESS FILE
 # ==============================
-def process_file(file_name, rubric):
-    path = os.path.join(config.INPUT_FOLDER, file_name)
+def process_file(file_name, rubric, rule_check_fn, build_prompt_fn, input_folder):
+    path = os.path.join(input_folder, file_name)
     ext = os.path.splitext(path)[1].lower()
 
-# Decide grading mode
+    # Decide grading mode
     if ext == ".pdf":
         mode = "lenient"
     else:
@@ -277,16 +326,15 @@ def process_file(file_name, rubric):
     logging.info(f"Processing {student}")
 
     text = file_to_text(path)
-    # print("TEXT SAMPLE:", text[:500])
 
     if not text:
         return {"student": student, "marks": 0, "reason": "Unreadable file"}
 
     # Rule-based score
-    rule_score = rule_check(text)
+    rule_score = rule_check_fn(text)
 
     # AI score
-    prompt = build_prompt(rubric, text, mode)
+    prompt = build_prompt_fn(rubric, text, mode)
     ai_result = call_api(prompt)
 
     ai_marks = ai_result.get("marks", 0)
@@ -320,43 +368,96 @@ def process_file(file_name, rubric):
 # ==============================
 # MAIN
 # ==============================
-def main():
-    _prepare_inputs()
-    rubric = load_rubric()
+def main(username: str | None = None):
+    # Set paths depending on whether username is provided
+    if username:
+        user_dir = os.path.join("users_data", username)
+        input_folder = os.path.join(user_dir, "final_files")
+        output_file = os.path.join(user_dir, "output", "grades.csv")
+        rubric_path = os.path.join(user_dir, "rubric.json")
+        os.makedirs(os.path.join(user_dir, "output"), exist_ok=True)
+        os.makedirs(os.path.join(user_dir, "logs"), exist_ok=True)
+        
+        user_log_path = os.path.join(user_dir, "logs", "grading.log")
+        user_handler = logging.FileHandler(user_log_path, encoding="utf-8")
+        user_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
+        logger = logging.getLogger()
+        logger.addHandler(user_handler)
+    else:
+        input_folder = config.INPUT_FOLDER
+        output_file = config.OUTPUT_FILE
+        rubric_path = "rubric.json"
+        user_handler = None
 
-    files = [f for f in os.listdir(config.INPUT_FOLDER) if not f.startswith(".")]
+    try:
+        if username:
+            _prepare_inputs_for_user(username)
+        else:
+            _prepare_inputs()
 
-    logging.info(f"Total files: {len(files)}")
+        # Load rubric
+        if os.path.exists(rubric_path):
+            with open(rubric_path, "r", encoding="utf-8") as f:
+                rubric = json.load(f)
+        else:
+            with open("rubric.json", "r", encoding="utf-8") as f:
+                rubric = json.load(f)
 
-    results = []
+        # Load rule_check and build_prompt dynamically
+        if username:
+            rule_engine_mod = load_user_module(username, "rule_engine")
+            prompt_builder_mod = load_user_module(username, "prompt_builder")
+        else:
+            import rule_engine as rule_engine_mod
+            import prompt_builder as prompt_builder_mod
 
-    with ThreadPoolExecutor(max_workers=config.MAX_WORKERS) as executor:
-        futures = [executor.submit(process_file, f, rubric) for f in files]
+        rule_check_fn = rule_engine_mod.rule_check
+        build_prompt_fn = prompt_builder_mod.build_prompt
 
-        for future in as_completed(futures):
-            try:
-                results.append(future.result())
-            except Exception as e:
-                logging.error(f"Error: {e}")
+        if not os.path.isdir(input_folder):
+            logging.error(f"Input directory does not exist: {input_folder}")
+            return
 
-    df = pd.DataFrame(results)
-    df.sort_values("student", inplace=True)
+        files = [f for f in os.listdir(input_folder) if not f.startswith(".") and not f.startswith("~$")]
 
-    df.rename(columns={
-    "student": "Full name",
-    "marks": "Grade",
-    "reason": "Feedback comments"
-}, inplace=True)
+        logging.info(f"Total files: {len(files)}")
 
-    df.to_csv(config.OUTPUT_FILE, index=False)
+        results = []
 
-    logging.info(f"✅ Done. Output saved to {config.OUTPUT_FILE}")
+        with ThreadPoolExecutor(max_workers=config.MAX_WORKERS) as executor:
+            futures = [executor.submit(process_file, f, rubric, rule_check_fn, build_prompt_fn, input_folder) for f in files]
+
+            for future in as_completed(futures):
+                try:
+                    results.append(future.result())
+                except Exception as e:
+                    logging.error(f"Error: {e}")
+
+        if not results:
+            logging.warning("No results to save.")
+            df = pd.DataFrame(columns=["Full name", "Grade", "Feedback comments"])
+        else:
+            df = pd.DataFrame(results)
+            df.sort_values("student", inplace=True)
+            df.rename(columns={
+                "student": "Full name",
+                "marks": "Grade",
+                "reason": "Feedback comments"
+            }, inplace=True)
+
+        df.to_csv(output_file, index=False)
+        logging.info(f"✅ Done. Output saved to {output_file}")
+    finally:
+        if username and user_handler:
+            logger = logging.getLogger()
+            logger.removeHandler(user_handler)
+            user_handler.close()
 
 # ==============================
 if __name__ == "__main__":
     main()
 
 
-# python .\unzip_submissions.py '.\SIDAVWCCJAN26-Task - Creating an Excel Dashboard for Sales Data-26851.zip'
- #python .\extract.py  
-# python .\valuation.py
+
+
+#.\venv\Scripts\python.exe -m uvicorn api:app --reload

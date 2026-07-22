@@ -3,17 +3,30 @@ import os
 import tempfile
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, File, HTTPException, UploadFile, Depends
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, HTMLResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from openai import OpenAI
 
 import config
 import generator
+import db
+import auth
 
 
 app = FastAPI(title="IPSR Grading API")
+
+
+@app.on_event("startup")
+def startup_event():
+    db.init_db()
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+async def read_root():
+    with open("frontend.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read(), status_code=200)
 
 
 class RubricCriterion(BaseModel):
@@ -131,22 +144,30 @@ def _generate_prompt_builder(text: str, rubric: dict[str, Any]) -> str:
         raise HTTPException(status_code=400, detail=str(e))
 
 
-def _validate_runtime(*, require_inputs: bool = True) -> None:
+def _validate_runtime(username: str | None = None, *, require_inputs: bool = True) -> None:
     # 1) rubric.json parses and matches schema
-    rubric = _load_rubric_from_disk().model_dump()
+    rubric_path = os.path.join("users_data", username, "rubric.json") if username else "rubric.json"
+    if not os.path.exists(rubric_path):
+        rubric_path = "rubric.json"
+    rubric = _load_rubric_from_disk(rubric_path).model_dump()
     # 2) rule_engine.py and prompt_builder.py compile and expose required callables
-    import importlib
-    import sys
+    if username:
+        import valuation
+        rule_engine = valuation.load_user_module(username, "rule_engine")
+        prompt_builder = valuation.load_user_module(username, "prompt_builder")
+    else:
+        import importlib
+        import sys
 
-    importlib.invalidate_caches()
+        importlib.invalidate_caches()
 
-    def _import_or_reload(name: str):
-        if name in sys.modules:
-            return importlib.reload(sys.modules[name])
-        return importlib.import_module(name)
+        def _import_or_reload(name: str):
+            if name in sys.modules:
+                return importlib.reload(sys.modules[name])
+            return importlib.import_module(name)
 
-    rule_engine = _import_or_reload("rule_engine")
-    prompt_builder = _import_or_reload("prompt_builder")
+        rule_engine = _import_or_reload("rule_engine")
+        prompt_builder = _import_or_reload("prompt_builder")
 
     if not hasattr(rule_engine, "rule_check") or not callable(rule_engine.rule_check):
         raise HTTPException(status_code=400, detail="rule_engine.py is missing callable rule_check()")
@@ -160,7 +181,7 @@ def _validate_runtime(*, require_inputs: bool = True) -> None:
 
     # 4) input folder exists and has files (so /grade/run is meaningful)
     if require_inputs:
-        input_dir = config.INPUT_FOLDER
+        input_dir = os.path.join("users_data", username, "final_files") if username else config.INPUT_FOLDER
         if not os.path.isdir(input_dir):
             raise HTTPException(status_code=400, detail=f"Missing input folder: {input_dir}")
         files = [f for f in os.listdir(input_dir) if not f.startswith(".") and not f.startswith("~$")]
@@ -168,18 +189,18 @@ def _validate_runtime(*, require_inputs: bool = True) -> None:
             raise HTTPException(status_code=400, detail=f"No submission files found in: {input_dir}")
 
 
-def _ensure_upload_dirs() -> str:
-    uploads = "uploads"
+def _ensure_upload_dirs(username: str) -> str:
+    uploads = os.path.join("users_data", username, "uploads")
     os.makedirs(uploads, exist_ok=True)
     return uploads
 
 
-def _uploads_question_path() -> str:
-    return os.path.join(_ensure_upload_dirs(), "question.txt")
+def _uploads_question_path(username: str) -> str:
+    return os.path.join(_ensure_upload_dirs(username), "question.txt")
 
 
-def _uploads_zip_path() -> str:
-    return os.path.join(_ensure_upload_dirs(), "submissions.zip")
+def _uploads_zip_path(username: str) -> str:
+    return os.path.join(_ensure_upload_dirs(username), "submissions.zip")
 
 
 def _clean_dir_contents(path: str) -> None:
@@ -200,8 +221,55 @@ def _clean_dir_contents(path: str) -> None:
             pass
 
 
+class UserRegister(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=6)
+    role: str = Field(default="user")
+
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/auth/register")
+async def register(user_data: UserRegister):
+    existing_user = db.get_user_by_username(user_data.username)
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Username already registered")
+    hashed = auth.hash_password(user_data.password)
+    role = user_data.role if user_data.role in ("admin", "user") else "user"
+    try:
+        db.create_user(user_data.username, hashed, role=role)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Database error: {e}")
+    return {"ok": True, "message": "User registered successfully"}
+
+
+@app.post("/auth/login")
+async def login(user_data: UserLogin):
+    user = db.get_user_by_username(user_data.username)
+    if not user or not auth.verify_password(user_data.password, user["hashed_password"]):
+        raise HTTPException(status_code=401, detail="Invalid username or password")
+    access_token = auth.create_access_token(data={
+        "sub": user["username"],
+        "id": user["id"],
+        "role": user["role"]
+    })
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
+@app.get("/auth/me")
+async def get_me(current_user: dict = Depends(auth.get_current_user)):
+    return {
+        "id": current_user["id"],
+        "username": current_user["username"],
+        "role": current_user["role"]
+    }
+
+
 @app.post("/rubric/upload")
-async def upload_rubric(file: UploadFile = File(...)):
+async def upload_rubric(file: UploadFile = File(...), current_user: dict = Depends(auth.get_current_user)):
     data = await file.read()
     rubric = _validate_rubric_json_bytes(data)
     _atomic_write_text("rubric.json", json.dumps(rubric, indent=2) + "\n")
@@ -209,7 +277,7 @@ async def upload_rubric(file: UploadFile = File(...)):
 
 
 @app.post("/rule-engine/update")
-async def update_rule_engine(req: UpdateRequest):
+async def update_rule_engine(req: UpdateRequest, current_user: dict = Depends(auth.get_current_user)):
     rubric = _load_rubric_from_disk().model_dump()
     new_src = _generate_rule_engine(req.text, rubric)
     _atomic_write_text("rule_engine.py", new_src)
@@ -218,7 +286,7 @@ async def update_rule_engine(req: UpdateRequest):
 
 
 @app.post("/prompt-builder/update")
-async def update_prompt_builder(req: UpdateRequest):
+async def update_prompt_builder(req: UpdateRequest, current_user: dict = Depends(auth.get_current_user)):
     rubric = _load_rubric_from_disk().model_dump()
     new_src = _generate_prompt_builder(req.text, rubric)
     _atomic_write_text("prompt_builder.py", new_src)
@@ -227,13 +295,13 @@ async def update_prompt_builder(req: UpdateRequest):
 
 
 @app.post("/validate")
-async def validate_all():
+async def validate_all(current_user: dict = Depends(auth.get_current_user)):
     _validate_runtime(require_inputs=False)
     return {"ok": True}
 
 
 @app.post("/grade/run")
-async def run_grading():
+async def run_grading(current_user: dict = Depends(auth.get_current_user)):
     _validate_runtime(require_inputs=True)
     import importlib
     import sys
@@ -260,13 +328,13 @@ async def health():
 
 
 @app.post("/question/upload")
-async def upload_question(req: QuestionUpload):
+async def upload_question(req: QuestionUpload, current_user: dict = Depends(auth.get_current_user)):
     _atomic_write_text(_uploads_question_path(), req.question.strip() + "\n")
     return {"ok": True}
 
 
 @app.post("/moodle/upload-zip")
-async def upload_moodle_zip(file: UploadFile = File(...)):
+async def upload_moodle_zip(file: UploadFile = File(...), current_user: dict = Depends(auth.get_current_user)):
     if not (file.filename or "").lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Expected a .zip file")
     data = await file.read()
@@ -289,7 +357,7 @@ async def upload_moodle_zip(file: UploadFile = File(...)):
 
 
 @app.post("/run/from-question-and-zip")
-async def run_from_question_and_zip(req: RunRequest):
+async def run_from_question_and_zip(req: RunRequest, current_user: dict = Depends(auth.get_current_user)):
     q_path = _uploads_question_path()
     z_path = _uploads_zip_path()
     if not os.path.exists(q_path):
